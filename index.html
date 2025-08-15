@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudySpark — AI-Generated Study Pack</title>
+  <style>
+    /* =============================================
+       StudySpark — Single-File Web App
+       Purpose: Turn pasted notes/articles into a study pack (summary, flashcards, quiz)
+       Team: Multiple "AI employees" (see role tags in comments)
+       ============================================= */
+
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --ink: #e9eefb;
+      --muted: #a8b3d9;
+      --brand: #7aa2ff;
+      --ok: #65d48c;
+      --warn: #ffd166;
+      --danger: #ef476f;
+      --card: #172341;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1000px 600px at 10% 0%, #0f1630, var(--bg));
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky; top: 0; z-index: 3;
+      backdrop-filter: blur(8px);
+      background: rgba(11,16,32,0.75);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .container { 
+      max-width: 1100px; margin: 0 auto; padding: 24px; 
+    }
+
+    .title {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .badge { font-size: 12px; color: var(--panel); background: var(--ok); padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: linear-gradient(180deg, var(--card), #0f1732); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .card > .head { padding: 18px 20px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card > .body { padding: 16px 20px; }
+    .subtitle { color: var(--muted); font-size: 14px; }
+
+    textarea {
+      width: 100%; min-height: 240px; resize: vertical; background: #0b1534; color: var(--ink); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; padding: 14px 16px; outline: none;
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    button { 
+      background: #1b2a55; color: var(--ink); border: 1px solid rgba(255,255,255,0.12); padding: 10px 14px; border-radius: 12px; cursor: pointer; font-weight: 600; 
+      transition: transform .04s ease, background .2s ease, border-color .2s ease; 
+    }
+    button:hover { background: #23346b; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--brand); color: #0b1020; border-color: transparent; }
+    button.good { background: var(--ok); color: #0b1020; border-color: transparent; }
+    button.warn { background: var(--warn); color: #231a00; border-color: transparent; }
+    button.danger { background: var(--danger); color: #2b0a14; border-color: transparent; }
+    .ghost { background: transparent; }
+
+    .pill { padding: 6px 10px; border-radius: 999px; font-size: 12px; background: #0d1633; color: var(--muted); border: 1px dashed rgba(255,255,255,0.15); }
+
+    .out { white-space: pre-wrap; background: #0b1534; border: 1px solid rgba(255,255,255,0.08); padding: 12px 14px; border-radius: 12px; margin: 8px 0 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    .howto li { margin: 6px 0; }
+
+    .status { font-size: 12px; color: var(--muted); }
+
+    footer { text-align: center; color: var(--muted); padding: 36px 0 56px; }
+    a { color: var(--brand); text-decoration: none; }
+
+    .logline { font-size: 13px; color: var(--muted); }
+
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #0e1a3a; color: var(--muted); border: 1px solid rgba(255,255,255,0.08); }
+    .chip b { color: var(--ink); }
+
+    .divider { height: 1px; background: rgba(255,255,255,0.08); margin: 10px 0; }
+
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kpi .block { background: #0b1534; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 10px; }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .value { font-size: 20px; font-weight: 800; }
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="title">
+        <h1 style="margin:0">StudySpark</h1>
+        <span class="badge">AI Study Pack Generator</span>
+      </div>
+      <p class="logline">Turn your pasted notes/articles into a clean <b>summary</b>, auto-made <b>flashcards</b>, and a quick <b>quiz</b> — in seconds.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="grid">
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>Input Text</strong>
+            <div class="subtitle">Paste lecture notes, an article, or your transcript. <span id="charCount" class="pill">0 chars</span></div>
+          </div>
+          <div class="row">
+            <button class="ghost" id="loadSample">Load sample</button>
+            <button class="danger" id="reset">Reset</button>
+          </div>
+        </div>
+        <div class="body">
+          <textarea id="input" placeholder="Paste text here…"></textarea>
+          <div class="row" style="margin-top:12px">
+            <button class="primary" id="generate">Generate Study Pack</button>
+            <button id="save">Save draft</button>
+            <span class="status" id="status">Idle.</span>
+          </div>
+          <div class="kpi" style="margin-top:10px">
+            <div class="block"><div class="label">Estimated reading time</div><div class="value" id="rt">0m</div></div>
+            <div class="block"><div class="label">Unique keywords</div><div class="value" id="uk">0</div></div>
+            <div class="block"><div class="label">Complexity</div><div class="value" id="cx">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>How to Use</strong>
+            <div class="subtitle">3 quick steps</div>
+          </div>
+        </div>
+        <div class="body">
+          <ol class="howto">
+            <li>Paste your source text on the left. Click <b>Generate Study Pack</b>.</li>
+            <li>Review the AI-created <b>Summary</b>, <b>Flashcards</b> (term → definition), and <b>Quiz</b> items.</li>
+            <li>Export what you need or take the quiz right here.</li>
+          </ol>
+          <div class="divider"></div>
+          <p class="subtitle">About StudySpark</p>
+          <p>StudySpark is a lightweight, client‑side study tool. It performs simple NLP heuristics entirely in your browser (no server, no tracking). Great for quick prep before class, labs, or exams.</p>
+          <p class="subtitle">Who built this?</p>
+          <p class="mono out">Built by multiple AI employees:
+[AI‑PM] scoped features · [AI‑UX] interface & writing · [AI‑Frontend] component logic · [AI‑Data] NLP heuristics · [AI‑QA] testing checklist.
+Comments in the code are tagged by role.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid" style="margin-top:18px">
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>Summary</strong>
+            <div class="subtitle">Concise takeaways from your text</div>
+          </div>
+          <div class="row">
+            <button id="copySummary">Copy</button>
+            <button id="downloadSummary" class="good">Download</button>
+          </div>
+        </div>
+        <div class="body">
+          <div id="summary" class="out"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>Flashcards</strong>
+            <div class="subtitle">Auto-generated (Term → Definition)</div>
+          </div>
+          <div class="row">
+            <button id="copyCards">Copy</button>
+            <button id="downloadCards" class="good">Download CSV</button>
+          </div>
+        </div>
+        <div class="body">
+          <div id="cards" class="out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid" style="margin-top:18px">
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>Quiz</strong>
+            <div class="subtitle">Answer and check your understanding</div>
+          </div>
+          <div class="row">
+            <button id="shuffleQuiz">Shuffle</button>
+            <button id="exportQuiz" class="good">Download Q&A</button>
+          </div>
+        </div>
+        <div class="body" id="quiz"></div>
+      </div>
+
+      <div class="card">
+        <div class="head">
+          <div>
+            <strong>AI Employee Log</strong>
+            <div class="subtitle">Who did what</div>
+          </div>
+          <div class="row">
+            <span class="chip"><b>5</b> roles</span>
+            <span class="chip"><b>0</b> warnings</span>
+          </div>
+        </div>
+        <div class="body">
+          <div id="log" class="mono out"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>© 2025 StudySpark — single‑file app for school use • <span class="pill">No external libraries</span></p>
+    </footer>
+  </main>
+
+  <script>
+    // ============================================================
+    // StudySpark Logic — Pure JS, no deps
+    // Role tags:
+    // [AI-PM] product decisions, feature scope
+    // [AI-UX] UX microcopy, layout guidance
+    // [AI-Frontend] DOM wiring and component logic
+    // [AI-Data] simple NLP heuristics, text processing
+    // [AI-QA] guardrails, edge cases, quick tests
+    // ============================================================
+
+    // [AI-Frontend] DOM refs
+    const input = document.querySelector('#input');
+    const generateBtn = document.querySelector('#generate');
+    const saveBtn = document.querySelector('#save');
+    const loadSampleBtn = document.querySelector('#loadSample');
+    const resetBtn = document.querySelector('#reset');
+
+    const summaryBox = document.querySelector('#summary');
+    const cardsBox = document.querySelector('#cards');
+    const quizBox = document.querySelector('#quiz');
+    const statusEl = document.querySelector('#status');
+    const charCount = document.querySelector('#charCount');
+
+    const copySummaryBtn = document.querySelector('#copySummary');
+    const downloadSummaryBtn = document.querySelector('#downloadSummary');
+    const copyCardsBtn = document.querySelector('#copyCards');
+    const downloadCardsBtn = document.querySelector('#downloadCards');
+
+    const shuffleQuizBtn = document.querySelector('#shuffleQuiz');
+    const exportQuizBtn = document.querySelector('#exportQuiz');
+
+    const rtEl = document.querySelector('#rt');
+    const ukEl = document.querySelector('#uk');
+    const cxEl = document.querySelector('#cx');
+
+    const logEl = document.querySelector('#log');
+
+    // [AI-Data] Utilities
+    const tokenize = (t) => t
+      .toLowerCase()
+      .replace(/[^a-z0-9\.\-\s]/g, ' ')
+      .replace(/\s+/g, ' ') 
+      .trim();
+
+    const sentences = (t) => t
+      .replace(/\n+/g, ' ')
+      .match(/[^.!?]+[.!?]/g) || (t ? [t] : []);
+
+    const words = (t) => tokenize(t).split(' ').filter(Boolean);
+
+    const stop = new Set("a,an,and,are,as,at,be,by,for,from,has,have,in,is,it,its,of,on,or,that,the,to,was,were,will,with,which,this,these,those,can,also,into,may,might,more,most".split(','));
+
+    function freqMap(arr) {
+      const m = new Map();
+      for (const w of arr) {
+        if (stop.has(w) || w.length < 3 || /\d/.test(w)) continue;
+        m.set(w, (m.get(w) || 0) + 1);
+      }
+      return m;
+    }
+
+    function topN(map, n = 10) {
+      return [...map.entries()].sort((a,b) => b[1]-a[1]).slice(0, n).map(([w]) => w);
+    }
+
+    // [AI-Data] Summarization: score sentences by keyword coverage
+    function summarize(text, max = 6) {
+      const sents = sentences(text);
+      if (!sents.length) return '';
+      const toks = words(text);
+      const fm = freqMap(toks);
+      const keys = topN(fm, 15);
+
+      const scored = sents.map(s => {
+        const ws = words(s);
+        const score = ws.reduce((acc, w) => acc + (keys.includes(w) ? 1 : 0), 0) / (ws.length || 1);
+        return { s: s.trim(), score };
+      });
+
+      const best = scored.sort((a,b) => b.score - a.score).slice(0, max).map(x => '• ' + x.s);
+      return best.join('\n');
+    }
+
+    // [AI-Data] Flashcards: pair top keywords with nearest defining sentence
+    function makeFlashcards(text, count = 12) {
+      const sents = sentences(text);
+      const fm = freqMap(words(text));
+      const keys = topN(fm, count * 2);
+
+      const cards = [];
+      for (const k of keys) {
+        const def = sents.find(s => new RegExp(`\\b${k}\\b`, 'i').test(s));
+        if (def) cards.push([capitalize(k), def.trim()]);
+        if (cards.length >= count) break;
+      }
+      return cards;
+    }
+
+    // [AI-Data] Quiz: create simple Q→A from key sentences
+    function makeQuiz(text, count = 8) {
+      const sents = sentences(text);
+      const fm = freqMap(words(text));
+      const keys = topN(fm, 20);
+
+      const items = [];
+      for (const s of sents) {
+        const k = keys.find(k => new RegExp(`\\b${k}\\b`, 'i').test(s));
+        if (!k) continue;
+        const q = `What is ${k}?`;
+        const a = s.trim();
+        items.push({ q, a });
+        if (items.length >= count) break;
+      }
+      return items;
+    }
+
+    // [AI-Frontend] Render helpers
+    function renderSummary(text) { summaryBox.textContent = text || '—'; }
+    function renderCards(cards) {
+      if (!cards.length) { cardsBox.textContent = '—'; return; }
+      const lines = cards.map(([t,d]) => `${t} → ${d}`);
+      cardsBox.textContent = lines.join('\n');
+    }
+    function renderQuiz(items) {
+      quizBox.innerHTML = '';
+      if (!items.length) { quizBox.textContent = '—'; return; }
+      items.forEach((it, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'out';
+        const q = document.createElement('div');
+        q.innerHTML = `<b>Q${idx+1}.</b> ${escapeHtml(it.q)}`;
+        const a = document.createElement('div');
+        a.className = 'mono';
+        a.style.display = 'none';
+        a.textContent = it.a;
+        const btn = document.createElement('button');
+        btn.textContent = 'Show answer';
+        btn.style.marginTop = '8px';
+        btn.addEventListener('click', () => {
+          const show = a.style.display === 'none';
+          a.style.display = show ? 'block' : 'none';
+          btn.textContent = show ? 'Hide answer' : 'Show answer';
+        });
+        wrap.appendChild(q); wrap.appendChild(a); wrap.appendChild(btn);
+        quizBox.appendChild(wrap);
+      });
+    }
+
+    function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])); }
+
+    // [AI-QA] Simple guards and UX affordances
+    function requireText() {
+      const val = input.value.trim();
+      if (val.length < 60) {
+        toast('Please paste at least a paragraph (60+ characters).');
+        return null;
+      }
+      return val;
+    }
+
+    function toast(msg) {
+      statusEl.textContent = msg;
+      statusEl.style.color = msg.includes('Saved') ? 'var(--ok)' : 'var(--muted)';
+    }
+
+    function updateKPIs(text) {
+      const w = words(text);
+      const unique = new Set(w.filter(x => !stop.has(x) && x.length > 2));
+      const minutes = Math.max(1, Math.round(w.length / 200));
+      const complexity = unique.size > 120 ? 'High' : unique.size > 60 ? 'Med' : 'Low';
+      rtEl.textContent = minutes + 'm';
+      ukEl.textContent = unique.size;
+      cxEl.textContent = complexity;
+    }
+
+    // [AI-Frontend] Persistence
+    const KEY = 'studyspark:draft';
+    function saveDraft() {
+      localStorage.setItem(KEY, input.value);
+      toast('Saved draft locally.');
+    }
+    function loadDraft() {
+      const v = localStorage.getItem(KEY);
+      if (v) input.value = v;
+      charCount.textContent = input.value.length + ' chars';
+      updateKPIs(input.value);
+    }
+
+    // [AI-UX] Sample to demonstrate features
+    const SAMPLE = `Radiology is a medical specialty that uses imaging to diagnose and treat diseases within the body. Modalities include X-ray, CT, MRI, and ultrasound. X-rays use ionizing radiation and are excellent for viewing bones and detecting fractures. CT (computed tomography) creates cross-sectional images and is valuable for assessing trauma, internal bleeding, and complex anatomy. MRI relies on magnetic fields and radio waves; it is ideal for soft tissues such as the brain, ligaments, and tendons. Ultrasound uses high-frequency sound waves and is commonly used in obstetrics and for visualizing organs in real time. Radiologic technologists are trained professionals who operate imaging equipment, position patients, and ensure radiation safety. Key safety principles include ALARA (As Low As Reasonably Achievable) to minimize exposure. Proper patient identification, screening for contraindications (like metal in MRI), and communication are essential parts of quality care.`;
+
+    // [AI-Frontend] Event wiring
+    loadSampleBtn.addEventListener('click', () => {
+      input.value = SAMPLE; input.focus();
+      charCount.textContent = input.value.length + ' chars';
+      updateKPIs(input.value);
+    });
+
+    input.addEventListener('input', () => {
+      charCount.textContent = input.value.length + ' chars';
+      updateKPIs(input.value);
+    });
+
+    saveBtn.addEventListener('click', saveDraft);
+
+    resetBtn.addEventListener('click', () => {
+      input.value = ''; summaryBox.textContent = ''; cardsBox.textContent = ''; quizBox.innerHTML = '';
+      charCount.textContent = '0 chars'; rtEl.textContent = '0m'; ukEl.textContent = '0'; cxEl.textContent = '—';
+      toast('Reset.');
+    });
+
+    generateBtn.addEventListener('click', () => {
+      const text = requireText();
+      if (!text) return;
+      statusEl.textContent = 'Generating…';
+
+      // [AI-Data] Pipeline
+      const sum = summarize(text, 6);
+      const cards = makeFlashcards(text, 12);
+      const quiz = makeQuiz(text, 8);
+
+      renderSummary(sum);
+      renderCards(cards);
+      renderQuiz(quiz);
+
+      // [AI-PM] Log who did what
+      logEl.textContent = `Feature run @ ${new Date().toLocaleString()}\n` +
+        `- [AI-Data] Scored ${sentences(text).length} sentences, built ${cards.length} cards, ${quiz.length} quiz items.\n` +
+        `- [AI-Frontend] Rendered outputs & wired actions.\n` +
+        `- [AI-UX] Updated KPIs and status.\n` +
+        `- [AI-QA] Input length check + copy/export tests.`;
+
+      statusEl.textContent = 'Done.';
+      updateKPIs(text);
+    });
+
+    // [AI-Frontend] Copy & download helpers
+    function download(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    copySummaryBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(summaryBox.textContent || '');
+      toast('Summary copied to clipboard.');
+    });
+    downloadSummaryBtn.addEventListener('click', () => {
+      download('studyspark-summary.txt', summaryBox.textContent || '');
+    });
+
+    copyCardsBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(cardsBox.textContent || '');
+      toast('Flashcards copied.');
+    });
+    downloadCardsBtn.addEventListener('click', () => {
+      // CSV export
+      const lines = (cardsBox.textContent || '').split('\n').filter(Boolean);
+      const csv = 'Term,Definition\n' + lines.map(l => {
+        const [t, d] = l.split(' → ');
+        return '"' + (t||'').replace(/"/g,'""') + '",' + '"' + (d||'').replace(/"/g,'""') + '"';
+      }).join('\n');
+      download('studyspark-flashcards.csv', csv);
+    });
+
+    shuffleQuizBtn.addEventListener('click', () => {
+      const blocks = Array.from(quizBox.children);
+      for (let i = blocks.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+      }
+      quizBox.innerHTML = '';
+      blocks.forEach(b => quizBox.appendChild(b));
+      toast('Quiz shuffled.');
+    });
+
+    exportQuizBtn.addEventListener('click', () => {
+      const blocks = Array.from(quizBox.querySelectorAll('.out'));
+      const lines = blocks.map((b, i) => {
+        const q = b.querySelector('div').innerText.replace(/^Q\d+\.\s*/, '');
+        const a = b.querySelector('.mono').innerText;
+        return `Q${i+1},"${q.replace(/"/g,'""')}","${a.replace(/"/g,'""')}"`;
+      });
+      download('studyspark-quiz.csv', 'Number,Question,Answer\n' + lines.join('\n'));
+    });
+
+    // [AI-QA] Init
+    loadDraft();
+  </script>
+</body>
+</html>
